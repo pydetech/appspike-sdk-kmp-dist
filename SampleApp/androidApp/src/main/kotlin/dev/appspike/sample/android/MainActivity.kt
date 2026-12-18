@@ -137,12 +137,17 @@ private fun SampleScreen(
         timeoutSeconds = settings.second.toString()
     }
 
-    // Once the stored config has loaded, and again after the session-ready listener's fetch.
-    LaunchedEffect(storedConfigLoaded, revision) {
+    // Once the stored config has loaded: the stored settings fill the fields, and Info shows.
+    LaunchedEffect(storedConfigLoaded) {
         if (storedConfigLoaded) {
             refreshSettings()
             infoText = RemoteConfigDemo.infoSummary()
         }
+    }
+    // After the session-ready listener's fetch: Info only, so settings typed but not yet
+    // applied stay in their fields.
+    LaunchedEffect(revision) {
+        if (storedConfigLoaded) infoText = RemoteConfigDemo.infoSummary()
     }
 
     Column(
