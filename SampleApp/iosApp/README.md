@@ -61,7 +61,8 @@ says so, naming the file to edit.
 
 ## What it covers
 
-Setup status, fetch controls (`Fetch & Activate`, `Bypass Cache & Activate`, `Reset`), config
+Setup status, the session line (`No session yet`, then `Session ready` when the session-ready
+listener runs and fetches), fetch controls (`Fetch & Activate`, `Bypass Cache & Activate`, `Reset`), config
 settings (current minimum fetch interval and fetch timeout, apply a pair, restore defaults),
 free-form custom signals (any key/value, apply and remove, plus a `tier=gold` preset), an
 `All Key/Values` screen with a `Filter by key prefix` field and `(remote)` / `(default)` /

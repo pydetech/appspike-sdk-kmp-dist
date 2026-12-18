@@ -31,6 +31,10 @@ struct ContentView: View {
             Text(model.status)
                 .font(.footnote)
                 .foregroundColor(.accentColor)
+            // From isSessionReady, then from the session-ready listener.
+            Text(model.session)
+                .font(.footnote)
+                .foregroundColor(.accentColor)
             Text("Platform: \(model.platformName)")
                 .font(.footnote)
                 .foregroundColor(.secondary)

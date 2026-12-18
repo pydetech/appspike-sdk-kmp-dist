@@ -19,7 +19,10 @@ struct AllValuesView: View {
                 Button("Reset") { model.reset() }
             }
             Section {
-                if entries.isEmpty {
+                if !model.storedConfigLoaded {
+                    Text("Loading the stored config…")
+                        .foregroundColor(.secondary)
+                } else if entries.isEmpty {
                     Text("No values yet — set defaults or fetch and activate first.")
                         .foregroundColor(.secondary)
                 }

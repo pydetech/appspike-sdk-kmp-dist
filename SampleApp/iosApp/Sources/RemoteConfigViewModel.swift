@@ -15,6 +15,10 @@ struct ConfigEntry: Identifiable {
 @MainActor
 final class RemoteConfigViewModel: ObservableObject {
     @Published var status = "Not initialized"
+    /// The session line: `No session yet`, then `Session ready` once the listener runs.
+    @Published var session = RemoteConfigDemo.shared.sessionLine()
+    /// True once the stored config has loaded: values are read only from then on.
+    @Published var storedConfigLoaded = false
     @Published var fetchStatus = ""
     @Published var signalStatus = ""
     @Published var infoText = ""
@@ -41,19 +45,47 @@ final class RemoteConfigViewModel: ObservableObject {
         // Defaults go in before initialize so the first render already has values — they
         // read as (default) in the all-values view until a fetch is activated.
         demo.setDefaults()
-        // The API key is a build-time constant in the shared module; there is no key-entry
-        // field. An unreplaced placeholder is reported here rather than failing silently.
-        demo.initialize(context: nil) { [weak self] result in
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                self.status = result
-                if result == "Initialized",
-                   let summary = try? await self.demo.ensureInitializedSummary() {
-                    self.status = summary
+        // Registered before initialize, so the session is never missed: on an offline start
+        // the SDK retries by itself, and this listener is how the app learns it succeeded.
+        // It then runs fetchAndActivate() in the shared module.
+        demo.addSessionReadyListener(
+            onSessionReady: { [weak self] in
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    self.session = self.demo.sessionLine()
+                }
+            },
+            onFetched: { [weak self] result in
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    self.fetchStatus = result
+                    self.infoText = self.demo.infoSummary()
+                    self.revision += 1
                 }
             }
+        )
+        // The API key is a build-time constant in the shared module; there is no key-entry
+        // field. An unreplaced placeholder is reported here rather than failing silently.
+        let initialized = demo.initialize(context: nil) { [weak self] result in
+            Task { @MainActor [weak self] in
+                self?.status = result
+            }
         }
-        refreshSettings()
+        guard initialized else {
+            storedConfigLoaded = true
+            refreshSettings()
+            return
+        }
+        // Waits for the config stored on the device, never for the server's answer, so an
+        // offline start shows the last activated values (or the defaults) at once.
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            try? await self.demo.awaitStoredConfig()
+            self.storedConfigLoaded = true
+            self.refreshSettings()
+            self.infoText = self.demo.infoSummary()
+            self.revision += 1
+        }
     }
 
     // MARK: - Fetch controls
@@ -213,6 +245,7 @@ final class RemoteConfigViewModel: ObservableObject {
 
     /// `getAll()` rows, optionally narrowed by the SDK's own `getKeysByPrefix`.
     func entries(prefix: String) -> [ConfigEntry] {
+        guard storedConfigLoaded else { return [] }
         let trimmed = prefix.trimmingCharacters(in: .whitespaces)
         let allowed: Set<String>? = trimmed.isEmpty
             ? nil

@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Optional. The AppSpike SDK adds no permission of its own. When the app holds this one,
+         an SDK that started offline retries at once when the network comes back; without it,
+         the SDK retries on its timer alone (2 s at first, at most every 5 minutes). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <application
         android:label="AppSpike KMP Sample"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
