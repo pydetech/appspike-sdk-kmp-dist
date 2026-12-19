@@ -7,8 +7,18 @@ import dev.appspike.remoteconfig.CustomSignals
 import dev.appspike.remoteconfig.RemoteConfigSettings
 import dev.appspike.remoteconfig.RemoteConfigThrottledException
 import dev.appspike.remoteconfig.ValueSource
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
+
+/** The session line before the SDK has a session: an offline start shows this. */
+const val NO_SESSION_YET = "No session yet"
+
+/** The session line once the SDK has a session, at launch or from a later retry. */
+const val SESSION_READY = "Session ready"
 
 object RemoteConfigDemo {
+    private val scope = MainScope()
+
     /**
      * In-app defaults are served until a fetched template is activated, and as fallback for
      * keys the template does not define. Call before initialize so the first render already
@@ -30,14 +40,52 @@ object RemoteConfigDemo {
     }
 
     /**
-     * Initializes with [APPSPIKE_API_KEY]. While that constant still holds the placeholder,
-     * initialization is skipped and the reason — naming the file to edit — is reported to
-     * [onResult] so the UI can show it.
+     * The session line, read from `isSessionReady`: [NO_SESSION_YET] until the SDK has a
+     * session, then [SESSION_READY]. A session lasts for the whole process.
      */
-    fun initialize(context: Any?, onResult: (String) -> Unit) {
+    fun sessionLine(): String = if (AppSpike.isSessionReady) SESSION_READY else NO_SESSION_YET
+
+    /**
+     * Registers the session-ready listener. Call it before [initialize], so the session is
+     * never missed. The listener runs once, on the main thread, when the SDK gets a session:
+     * at launch when the network is there, or later, when the SDK's own retry of an offline
+     * start succeeds once the network is back. It then runs the fetch the launch could not:
+     * `fetchAndActivate()`, which keeps the minimum fetch interval, as a real app should.
+     *
+     * [onSessionReady] is told at once, [onFetched] when that fetch has ended, with its result.
+     */
+    fun addSessionReadyListener(
+        onSessionReady: () -> Unit,
+        onFetched: (String) -> Unit,
+    ) {
+        // The registration is not kept: the sample listens for the whole process. An app
+        // that may stop listening keeps it and calls remove().
+        AppSpike.addOnSessionReadyListener {
+            onSessionReady()
+            scope.launch {
+                val result = try {
+                    if (fetchAndActivate()) "Config updated" else "No changes"
+                } catch (exception: Exception) {
+                    "Error: ${exception.message}"
+                }
+                onFetched(result)
+            }
+        }
+    }
+
+    /**
+     * Initializes with [APPSPIKE_API_KEY] and returns true when it did. While that constant
+     * still holds the placeholder, initialization is skipped and the reason — naming the file
+     * to edit — is reported to [onResult] so the UI can show it.
+     *
+     * [onResult] gets the first answer only. On an offline start that is the SDK's error,
+     * which says it keeps retrying; a later retry that succeeds reaches the session-ready
+     * listener instead ([addSessionReadyListener]).
+     */
+    fun initialize(context: Any?, onResult: (String) -> Unit): Boolean {
         if (APPSPIKE_API_KEY == API_KEY_PLACEHOLDER) {
             onResult("Not initialized — set your API key in $API_KEY_LOCATION")
-            return
+            return false
         }
         AppSpike.initialize(
             context = context,
@@ -49,12 +97,16 @@ object RemoteConfigDemo {
                 is InitResult.Error -> onResult("Init failed: ${result.message}")
             }
         }
+        return true
     }
 
-    /** Suspends until the first activated-or-defaults state is loaded, then reports it. */
-    suspend fun ensureInitializedSummary(): String {
-        val info = AppSpikeRemoteConfig.ensureInitialized()
-        return "Ready — last fetch: ${info.lastFetchStatus}"
+    /**
+     * Suspends until the config stored on the device (the last activated values and the last
+     * fetch) has loaded. It never waits for the server, so it ends on an offline start too.
+     * Values are read only after it: before, a read gives only this launch's defaults.
+     */
+    suspend fun awaitStoredConfig() {
+        AppSpikeRemoteConfig.ensureInitialized()
     }
 
     fun getString(key: String): String = AppSpikeRemoteConfig.getString(key)

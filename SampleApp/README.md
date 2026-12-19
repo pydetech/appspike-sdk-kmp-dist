@@ -78,6 +78,9 @@ For a static bundle to host yourself:
 The same content on all three platforms, each in its own UI idiom:
 
 - **Setup** — initialization status; a clear on-screen message while the key placeholder is unset
+- **Session** — `No session yet` until the SDK has a session, then `Session ready`; the
+  session-ready listener, registered before initialize, runs `fetchAndActivate()`. Started
+  offline, the app shows the stored config (or the defaults) and recovers once the network is back
 - **Fetch controls** — `Fetch (respect cache)`, `Activate`, `Fetch & Activate`,
   `Bypass Cache & Activate`, `Reset` (which calls `reset()` and re-applies the sample defaults)
 - **Config settings** — the current minimum fetch interval and fetch timeout, applying a pair,
@@ -96,4 +99,4 @@ The same content on all three platforms, each in its own UI idiom:
 | Kotlin | 2.3.20 |
 | AGP | 9.0.0 |
 | Gradle | 9.3.0 |
-| `dev.appspike:remote-config` | 1.4.5 |
+| `dev.appspike:remote-config` | 1.5.0 |

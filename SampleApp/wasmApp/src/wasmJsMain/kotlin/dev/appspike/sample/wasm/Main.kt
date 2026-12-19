@@ -1,6 +1,7 @@
 package dev.appspike.sample.wasm
 
 import dev.appspike.sample.RemoteConfigDemo
+import dev.appspike.sample.SESSION_READY
 import dev.appspike.sample.platformName
 import kotlinx.browser.document
 import kotlinx.coroutines.CoroutineScope
@@ -21,6 +22,7 @@ private val scope: CoroutineScope = MainScope()
 
 // Main view
 private lateinit var statusText: HTMLElement
+private lateinit var sessionText: HTMLElement
 private lateinit var fetchStatusText: HTMLElement
 private lateinit var settingsText: HTMLElement
 private lateinit var intervalInput: HTMLInputElement
@@ -39,6 +41,9 @@ private lateinit var prefixInput: HTMLInputElement
 private lateinit var allValuesList: HTMLElement
 private lateinit var allValuesStatus: HTMLElement
 
+/** True once the stored config has loaded: values are read only from then on. */
+private var storedConfigLoaded = false
+
 fun main() {
     // Defaults go in before initialize so the first render already has values — they read
     // as (default) in the All Key/Values view until a fetch is activated.
@@ -46,15 +51,40 @@ fun main() {
 
     buildUi()
 
+    // Registered before initialize, so the session is never missed: on an offline start the
+    // SDK retries by itself, and this listener is how the app learns it succeeded. It then
+    // runs fetchAndActivate() in the shared module.
+    RemoteConfigDemo.addSessionReadyListener(
+        onSessionReady = { sessionText.textContent = SESSION_READY },
+        onFetched = { result ->
+            fetchStatusText.textContent = result
+            infoText.textContent = RemoteConfigDemo.infoSummary()
+            renderAllValues()
+        },
+    )
+
     // The API key is a build-time constant in the shared module; there is no key-entry
     // field. An unreplaced placeholder is reported here rather than failing silently.
-    RemoteConfigDemo.initialize(null) { result ->
+    val initialized = RemoteConfigDemo.initialize(null) { result ->
         statusText.textContent = "Setup: $result"
-        if (result == "Initialized") {
-            scope.launch { statusText.textContent = "Setup: " + RemoteConfigDemo.ensureInitializedSummary() }
-        }
     }
+    if (initialized) {
+        // Waits for the config stored in the browser, never for the server's answer, so an
+        // offline start shows the last activated values (or the defaults) at once.
+        scope.launch {
+            RemoteConfigDemo.awaitStoredConfig()
+            onStoredConfigLoaded()
+        }
+    } else {
+        onStoredConfigLoaded()
+    }
+}
+
+private fun onStoredConfigLoaded() {
+    storedConfigLoaded = true
     refreshSettings()
+    infoText.textContent = RemoteConfigDemo.infoSummary()
+    renderAllValues()
 }
 
 private fun buildUi() {
@@ -75,6 +105,10 @@ private fun buildMainView() = with(mainView) {
     statusText = note("Setup: Not initialized")
     statusText.className = "note accent"
     appendChild(statusText)
+    // From isSessionReady, then from the session-ready listener.
+    sessionText = note(RemoteConfigDemo.sessionLine())
+    sessionText.className = "note accent"
+    appendChild(sessionText)
 
     // fetch() honours the minimum fetch interval; throttling is shown, not hidden.
     appendChild(
@@ -303,6 +337,10 @@ private fun renderKeyResults() {
 
 private fun renderAllValues() {
     allValuesList.textContent = ""
+    if (!storedConfigLoaded) {
+        allValuesList.appendChild(line("Loading the stored config…"))
+        return
+    }
     val prefix = prefixInput.value
     val allowed = if (prefix.isEmpty()) null else RemoteConfigDemo.keysWithPrefix(prefix).toSet()
     val visible = RemoteConfigDemo.getAllEntries()

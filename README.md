@@ -38,7 +38,7 @@ dependencyResolutionManagement {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("dev.appspike:remote-config:1.4.5")
+            implementation("dev.appspike:remote-config:1.5.0")
         }
     }
 }
@@ -248,7 +248,7 @@ The two SDKs run side by side in the same app, so nothing forces a single cutove
 implementation("dev.gitlive:firebase-config:2.7.0")
 
 // Add
-implementation("dev.appspike:remote-config:1.4.5")
+implementation("dev.appspike:remote-config:1.5.0")
 ```
 
 **3. Update imports.** These cover every step below.
@@ -481,7 +481,7 @@ Migrate this Kotlin Multiplatform project from GitLive Firebase KMP SDK (dev.git
 Rules:
 1. Replace the dependency:
    - Remove: dev.gitlive:firebase-config
-   - Add: dev.appspike:remote-config:1.4.5
+   - Add: dev.appspike:remote-config:1.5.0
 
 2. Replace imports:
    - dev.gitlive.firebase.Firebase → dev.appspike.AppSpike

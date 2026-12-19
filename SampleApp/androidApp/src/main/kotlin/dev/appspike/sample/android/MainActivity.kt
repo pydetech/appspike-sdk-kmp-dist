@@ -1,5 +1,6 @@
 package dev.appspike.sample.android
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -28,15 +29,67 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dev.appspike.sample.RemoteConfigDemo
+import dev.appspike.sample.SESSION_READY
 import dev.appspike.sample.platformName
+import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
+
+/**
+ * What the sample shows about its start, kept for the whole process so a recreated activity
+ * (a rotation, the All Key/Values screen and back) never initializes or registers twice.
+ */
+private object SampleState {
+    var started = false
+    val status = mutableStateOf("Not initialized")
+    val session = mutableStateOf(RemoteConfigDemo.sessionLine())
+    val fetchStatus = mutableStateOf("")
+
+    /** True once the stored config has loaded: values are read only from then on. */
+    val storedConfigLoaded = mutableStateOf(false)
+
+    /** Bumped when the config may have changed, so the screens read the values again. */
+    val revision = mutableIntStateOf(0)
+
+    fun start(context: Context) {
+        if (started) return
+        started = true
+        // Defaults go in before initialize so the first render already has values —
+        // they read as (default) in the all-values screen until a fetch is activated.
+        RemoteConfigDemo.setDefaults()
+        // Registered before initialize, so the session is never missed: on an offline start
+        // the SDK retries by itself, and this listener is how the app learns it succeeded.
+        RemoteConfigDemo.addSessionReadyListener(
+            onSessionReady = { session.value = SESSION_READY },
+            onFetched = { result ->
+                fetchStatus.value = result
+                revision.intValue++
+            },
+        )
+        // The API key is a build-time constant in the shared module; there is no key-entry
+        // field. An unreplaced placeholder is reported here rather than failing silently.
+        val initialized = RemoteConfigDemo.initialize(context.applicationContext) { result ->
+            status.value = result
+        }
+        if (initialized) {
+            // Waits for the config stored on the device, never for the server's answer, so an
+            // offline start shows the last activated values (or the defaults) at once.
+            MainScope().launch {
+                RemoteConfigDemo.awaitStoredConfig()
+                storedConfigLoaded.value = true
+                revision.intValue++
+            }
+        } else {
+            storedConfigLoaded.value = true
+        }
+    }
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        SampleState.start(this)
         setContent {
             MaterialTheme {
                 Scaffold { padding ->
@@ -63,10 +116,12 @@ private fun SampleScreen(
     onShowAllValues: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var status by remember { mutableStateOf("Not initialized") }
-    var fetchStatus by remember { mutableStateOf("") }
+    val status by SampleState.status
+    val session by SampleState.session
+    var fetchStatus by SampleState.fetchStatus
+    val storedConfigLoaded by SampleState.storedConfigLoaded
+    val revision by SampleState.revision
     var infoText by remember { mutableStateOf("") }
     var signalStatus by remember { mutableStateOf("") }
     var settings by remember { mutableStateOf(RemoteConfigDemo.configSettings()) }
@@ -82,19 +137,17 @@ private fun SampleScreen(
         timeoutSeconds = settings.second.toString()
     }
 
-    LaunchedEffect(Unit) {
-        // Defaults go in before initialize so the first render already has values —
-        // they read as (default) in the all-values screen until a fetch is activated.
-        RemoteConfigDemo.setDefaults()
-        // The API key is a build-time constant in the shared module; there is no key-entry
-        // field. An unreplaced placeholder is reported here rather than failing silently.
-        RemoteConfigDemo.initialize(context.applicationContext) { result ->
-            status = result
-            if (result == "Initialized") {
-                scope.launch { status = RemoteConfigDemo.ensureInitializedSummary() }
-            }
+    // Once the stored config has loaded: the stored settings fill the fields, and Info shows.
+    LaunchedEffect(storedConfigLoaded) {
+        if (storedConfigLoaded) {
+            refreshSettings()
+            infoText = RemoteConfigDemo.infoSummary()
         }
-        refreshSettings()
+    }
+    // After the session-ready listener's fetch: Info only, so settings typed but not yet
+    // applied stay in their fields.
+    LaunchedEffect(revision) {
+        if (storedConfigLoaded) infoText = RemoteConfigDemo.infoSummary()
     }
 
     Column(
@@ -112,6 +165,12 @@ private fun SampleScreen(
         )
         Text(
             "Setup: $status",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        // From isSessionReady, then from the session-ready listener.
+        Text(
+            session,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.primary,
         )
@@ -332,9 +391,14 @@ private fun AllValuesScreen(
     var prefix by remember { mutableStateOf("") }
     var refresh by remember { mutableIntStateOf(0) }
     var resetStatus by remember { mutableStateOf("") }
-    val entries = remember(refresh) { RemoteConfigDemo.getAllEntries() }
-    val filteredKeys = remember(prefix, refresh) {
-        if (prefix.isEmpty()) null else RemoteConfigDemo.keysWithPrefix(prefix)
+    val storedConfigLoaded by SampleState.storedConfigLoaded
+    val revision by SampleState.revision
+    // Read only once the stored config has loaded; read again after the listener's fetch.
+    val entries = remember(refresh, revision, storedConfigLoaded) {
+        if (storedConfigLoaded) RemoteConfigDemo.getAllEntries() else emptyList()
+    }
+    val filteredKeys = remember(prefix, refresh, revision, storedConfigLoaded) {
+        if (prefix.isEmpty() || !storedConfigLoaded) null else RemoteConfigDemo.keysWithPrefix(prefix)
     }
 
     Column(
@@ -374,7 +438,12 @@ private fun AllValuesScreen(
         } else {
             entries.filter { (entryKey, _, _) -> entryKey in filteredKeys }
         }
-        if (visible.isEmpty()) {
+        if (!storedConfigLoaded) {
+            Text(
+                "Loading the stored config…",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        } else if (visible.isEmpty()) {
             Text(
                 "No values yet — set defaults or fetch and activate first.",
                 style = MaterialTheme.typography.bodyMedium,
