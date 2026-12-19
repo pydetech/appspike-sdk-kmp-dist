@@ -54,7 +54,7 @@ kotlin {
 
 ## Quick Start
 
-**1. Register your app.** Create your app at [console.appspike.dev](https://console.appspike.dev) and copy its `pk_live_…` API key.
+**1. Register your app.** Create your app at [console.appspike.dev](https://console.appspike.dev) and copy its `pk_live_…` API key. A wasmJs build uses the API key of a web app (**Add App**, then **Web**, in the same project), so its conditions and settings stay apart from the Android and iOS builds', which keep their own app's key.
 
 All code below runs in `commonMain`, shared across Android, iOS, and wasmJs.
 
