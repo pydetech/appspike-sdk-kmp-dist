@@ -4,6 +4,7 @@ import dev.appspike.AppSpike
 import dev.appspike.InitResult
 import dev.appspike.remoteconfig.AppSpikeRemoteConfig
 import dev.appspike.remoteconfig.CustomSignals
+import dev.appspike.remoteconfig.RemoteConfigFetchException
 import dev.appspike.remoteconfig.RemoteConfigSettings
 import dev.appspike.remoteconfig.RemoteConfigThrottledException
 import dev.appspike.remoteconfig.ValueSource
@@ -105,6 +106,7 @@ object RemoteConfigDemo {
      * fetch) has loaded. It never waits for the server, so it ends on an offline start too.
      * Values are read only after it: before, a read gives only this launch's defaults.
      */
+    @Throws(Exception::class)
     suspend fun awaitStoredConfig() {
         AppSpikeRemoteConfig.ensureInitialized()
     }
@@ -133,19 +135,29 @@ object RemoteConfigDemo {
         )
     }
 
-    /** Plain fetch honours the minimum fetch interval — throttling is surfaced, not hidden. */
+    /**
+     * Plain fetch honours the minimum fetch interval: inside it the fetch succeeds at once.
+     * A failure is shown, never thrown: throttled during the fetch backoff (which a bypass
+     * of the interval does not skip), or failed, e.g. offline before the SDK has a session.
+     */
+    @Throws(Exception::class)
     suspend fun fetchRespectingCache(): String = try {
         AppSpikeRemoteConfig.fetch()
         "Fetched (call Activate to apply)"
     } catch (throttled: RemoteConfigThrottledException) {
-        "Throttled: ${throttled.message} — use Bypass Cache to force"
+        "Throttled: ${throttled.message}"
+    } catch (failed: RemoteConfigFetchException) {
+        "Fetch failed: ${failed.message}"
     }
 
+    @Throws(Exception::class)
     suspend fun activate(): Boolean = AppSpikeRemoteConfig.activate()
 
+    @Throws(Exception::class)
     suspend fun fetchAndActivate(): Boolean = AppSpikeRemoteConfig.fetchAndActivate()
 
     /** Interval 0 ignores the minimum fetch interval, so the fetch always hits the server. */
+    @Throws(Exception::class)
     suspend fun bypassCacheAndActivate(): Boolean {
         AppSpikeRemoteConfig.fetch(minimumFetchIntervalSeconds = 0)
         return AppSpikeRemoteConfig.activate()
@@ -182,6 +194,7 @@ object RemoteConfigDemo {
      * Free-form signal entry: sets [key] to [value], then re-evaluates immediately by
      * bypassing the fetch cache and activating, because signals change targeting.
      */
+    @Throws(Exception::class)
     suspend fun applySignal(key: String, value: String) {
         AppSpikeRemoteConfig.setCustomSignals(
             CustomSignals.Builder().put(key, value).build(),
@@ -191,6 +204,7 @@ object RemoteConfigDemo {
     }
 
     /** Convenience preset, in addition to the free-form entry: every builder put type. */
+    @Throws(Exception::class)
     suspend fun setSampleSignals() {
         AppSpikeRemoteConfig.setCustomSignals(
             CustomSignals.Builder()
@@ -203,6 +217,7 @@ object RemoteConfigDemo {
     }
 
     /** A null value removes the signal (Firebase semantics). */
+    @Throws(Exception::class)
     suspend fun removeSignal(key: String) {
         AppSpikeRemoteConfig.setCustomSignals(
             CustomSignals.Builder().put(key, null as String?).build(),
