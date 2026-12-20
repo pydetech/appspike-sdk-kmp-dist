@@ -650,6 +650,27 @@ cd SampleApp
 Serves the app at **http://localhost:8080**. Use `:wasmApp:wasmJsBrowserDistribution` for a
 static bundle in `wasmApp/build/dist/wasmJs/productionExecutable/`.
 
+## Privacy
+
+The SDK sends AppSpike only what it needs to deliver your config:
+
+- a device ID that AppSpike generates for this install of your app, and the install's sign-in;
+- at initialize, your app, its version, the OS version, the device model, the locale and the SDK version.
+
+It reads no advertising ID, vendor ID or hardware ID. Custom signals stay on the device, and the country that country conditions use is worked out from the request's IP address for one answer and never stored.
+
+The SDK needs no consent from your app's users and does not track them: the device ID is used only to deliver your config, is never linked across apps or organizations and is never shared. If your app runs its own consent flow, keep it; the SDK adds none.
+
+For what to answer in the App Store's App Privacy details and Google Play's Data safety form, see [Privacy: what to declare](https://appspike.dev/docs/privacy).
+
+### iOS privacy manifest
+
+The KMP SDK's iOS build reaches your app as Kotlin/Native libraries, which cannot carry an Apple privacy manifest. Its manifest is [`PrivacyInfo.xcprivacy`](PrivacyInfo.xcprivacy) in this repository: add its entries to your iOS app's own privacy manifest, which is the one Apple reads.
+
+1. If your iOS app has no `PrivacyInfo.xcprivacy` yet, add this file to the app target in Xcode (**File > Add Files**, with your app target ticked).
+2. Otherwise, copy this file's items under `NSPrivacyCollectedDataTypes` and `NSPrivacyAccessedAPITypes` into the same keys of yours. Where your manifest already lists an API category, keep one item for it, with the reason codes of both.
+3. Leave your `NSPrivacyTracking` and `NSPrivacyTrackingDomains` as they are: the SDK does not track and contacts no tracking domain.
+
 ## Requirements
 
 - Kotlin 2.0+
