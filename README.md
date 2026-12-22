@@ -184,7 +184,7 @@ AppSpikeRemoteConfig.setDefaults(context, R.xml.remote_config_defaults)
 
 **Same template, same result on every platform.** Firebase Remote Config ships separate native SDKs per platform. KMP wrappers like GitLive bridge them, so the same template can resolve differently on Android and iOS: different regex engines, different number parsing, different locale handling. AppSpike Remote Config's evaluator is one Kotlin implementation compiled to every target, held identical by a shared cross-platform conformance test suite. A rollout that hits 10% on Android hits the same 10% on iOS.
 
-**Your targeting data stays on the device.** Firebase Remote Config sends custom signals to Google's servers with every fetch and evaluates conditions there. AppSpike Remote Config downloads the template once and evaluates locally. Signals never leave the device, which is the answer your privacy review needs.
+**Your targeting data stays on the device.** Firebase Remote Config sends custom signals to Google's servers with every fetch and evaluates conditions there. AppSpike Remote Config downloads the template once and evaluates locally. Signals never leave the device.
 
 **Full API from `commonMain`.** GitLive's wrapper covers ~20% of Firebase's Remote Config API and inherits every platform quirk underneath. AppSpike Remote Config's entire surface (typed accessors, custom signals, update listeners, `getKeysByPrefix`, `reset`) is common code. There is no platform it silently doesn't work on.
 
@@ -659,7 +659,7 @@ The SDK sends AppSpike only what it needs to deliver your config:
 
 It reads no advertising ID, vendor ID or hardware ID. Custom signals stay on the device, and the country that country conditions use is worked out from the request's IP address for one answer and never stored by AppSpike.
 
-The SDK does not track your app's users, and it does not ask them for consent. It stores the device ID on the device. You decide whether the law requires consent before the SDK starts, and get it first.
+The SDK does not track your app's users, and it does not ask them for consent. It stores the device ID on the device. You decide whether the law requires consent before the SDK starts; if it does, get it first.
 
 For the data the AppSpike SDKs process, see [Privacy: what the SDKs process](https://appspike.dev/docs/privacy). You are responsible for your app's store declarations.
 
