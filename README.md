@@ -221,10 +221,10 @@ If you're using [GitLive's firebase-kotlin-sdk](https://github.com/GitLiveApp/fi
 | Price at scale | 100K fetches/day free, then $0.06 per 10K | Free, no fetch metering |
 | Config import | ❌ No import path from other providers | ✅ One-click import from Firebase |
 | Version history & rollback | ✅ | ✅ |
-| Real-time config updates | ✅ Real-time Remote Config | ✅ (push setup required) |
+| Real-time config updates | ✅ Real-time Remote Config | New values arrive at the app's next fetch |
 | A/B testing | ✅ Firebase A/B Testing | ✅ Via percentage conditions |
 | Analytics audience targeting | ✅ Google Analytics audiences | ❌ Use custom signals instead |
-| Device targeting identity | Google Installation ID | AppSpike device ID |
+| Device targeting identity | Google Installation ID | AppSpike ID |
 | Custom signals stay on-device | ❌ (sent for server-side evaluation) | ✅ (never transmitted) |
 
 ### When to migrate
@@ -654,12 +654,12 @@ static bundle in `wasmApp/build/dist/wasmJs/productionExecutable/`.
 
 The SDK sends AppSpike only what it needs to deliver your config:
 
-- a device ID that AppSpike generates for this install of your app, and the install's sign-in;
+- the AppSpike ID, which AppSpike generates for this install of your app, and the install's access tokens;
 - at initialize, your app, its version, the OS version, the device model, the locale and the SDK version.
 
 It reads no advertising ID, vendor ID or hardware ID. Custom signals stay on the device, and the country that country conditions use is worked out from the request's IP address for one answer and never stored by AppSpike.
 
-The SDK does not track your app's users, and it does not ask them for consent. It stores the device ID on the device. You decide whether the law requires consent before the SDK starts; if it does, get it first.
+The SDK does not track your app's users, and it does not ask them for consent. It stores the AppSpike ID on the device. You decide whether the law requires consent before the SDK starts; if it does, get it first.
 
 For the data the AppSpike SDKs process, see [Privacy: what the SDKs process](https://appspike.dev/docs/privacy). You are responsible for your app's store declarations.
 
