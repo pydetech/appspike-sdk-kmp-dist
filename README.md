@@ -190,7 +190,7 @@ AppSpikeRemoteConfig.setDefaults(context, R.xml.remote_config_defaults)
 
 **Battle tested.** It already serves millions of users in PokeRaid and PokeTrade.
 
-What Firebase Remote Config still does that we don't: Google Analytics audience targeting (use custom signals instead) and managed A/B experiment dashboards (run A/B tests with percentage conditions). If Analytics audiences are load-bearing for you today, the two SDKs coexist in one app so you can migrate everything else first. Everything else is covered:
+What Firebase Remote Config still does that we don't: Google Analytics audience targeting (use custom signals instead), real-time config updates (new values arrive at your app's next fetch), and managed A/B experiment dashboards (run A/B tests with percentage conditions). If Analytics audiences are load-bearing for you today, the two SDKs coexist in one app so you can migrate everything else first. Everything else is covered:
 
 ## Migrating from GitLive Firebase KMP SDK
 
