@@ -456,7 +456,7 @@ Coming from Firebase Android used from Kotlin (`com.google.firebase:firebase-con
 | `config.activate()`, `config.fetchAndActivate()` | same | `suspend` instead of `Task` |
 | `config.ensureInitialized()` | same | `suspend`. Returns `RemoteConfigInfo` |
 | `config.reset()` | same | Synchronous |
-| `config.addOnConfigUpdateListener(listener)` | same | `ConfigUpdateListener` has the same two methods |
+| `config.addOnConfigUpdateListener(listener)` | same | `ConfigUpdateListener` has the same two methods. It runs when your app activates new values, which arrive at the next fetch |
 | `ConfigUpdateListener.onUpdate(ConfigUpdate)` | same | `configUpdate.updatedKeys` |
 | `ConfigUpdateListener.onError(e)` | `onError(error: RemoteConfigException)` | Same shape |
 | `registration.remove()` | same | Same |
