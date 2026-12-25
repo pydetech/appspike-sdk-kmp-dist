@@ -99,4 +99,4 @@ The same content on all three platforms, each in its own UI idiom:
 | Kotlin | 2.3.20 |
 | AGP | 9.0.0 |
 | Gradle | 9.3.0 |
-| `dev.appspike:remote-config` | 1.5.0 |
+| `dev.appspike:remote-config` | 1.5.1 |

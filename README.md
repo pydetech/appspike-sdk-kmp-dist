@@ -38,7 +38,7 @@ dependencyResolutionManagement {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("dev.appspike:remote-config:1.5.0")
+            implementation("dev.appspike:remote-config:1.5.1")
         }
     }
 }
@@ -184,7 +184,7 @@ AppSpikeRemoteConfig.setDefaults(context, R.xml.remote_config_defaults)
 
 **Same template, same result on every platform.** Firebase Remote Config ships separate native SDKs per platform. KMP wrappers like GitLive bridge them, so the same template can resolve differently on Android and iOS: different regex engines, different number parsing, different locale handling. AppSpike Remote Config's evaluator is one Kotlin implementation compiled to every target, held identical by a shared cross-platform conformance test suite. A rollout that hits 10% on Android hits the same 10% on iOS.
 
-**Your targeting data stays on the device.** Firebase Remote Config sends custom signals to Google's servers with every fetch and evaluates conditions there. AppSpike Remote Config downloads the template once and evaluates locally. Signals never leave the device, which is the answer your privacy review needs.
+**Your targeting data stays on the device.** Firebase Remote Config sends custom signals to Google's servers with every fetch and evaluates conditions there. AppSpike Remote Config downloads the template once and evaluates locally. Signals never leave the device.
 
 **Full API from `commonMain`.** GitLive's wrapper covers ~20% of Firebase's Remote Config API and inherits every platform quirk underneath. AppSpike Remote Config's entire surface (typed accessors, custom signals, update listeners, `getKeysByPrefix`, `reset`) is common code. There is no platform it silently doesn't work on.
 
@@ -219,12 +219,12 @@ If you're using [GitLive's firebase-kotlin-sdk](https://github.com/GitLiveApp/fi
 | Kotlin Multiplatform | ❌ | ✅ |
 | Shared evaluator across all targets | ❌ | ✅ |
 | Price at scale | 100K fetches/day free, then $0.06 per 10K | Free, no fetch metering |
-| Config import | ❌ No import path from other providers | ✅ One-click import from Firebase |
+| Config import | ❌ No import path from other providers | ✅ Import from a Firebase file |
 | Version history & rollback | ✅ | ✅ |
 | Real-time config updates | ✅ Real-time Remote Config | ✅ (push setup required) |
 | A/B testing | ✅ Firebase A/B Testing | ✅ Via percentage conditions |
 | Analytics audience targeting | ✅ Google Analytics audiences | ❌ Use custom signals instead |
-| Device targeting identity | Google Installation ID | AppSpike device ID |
+| Device targeting identity | Google Installation ID | AppSpike ID |
 | Custom signals stay on-device | ❌ (sent for server-side evaluation) | ✅ (never transmitted) |
 
 ### When to migrate
@@ -248,7 +248,7 @@ The two SDKs run side by side in the same app, so nothing forces a single cutove
 implementation("dev.gitlive:firebase-config:2.7.0")
 
 // Add
-implementation("dev.appspike:remote-config:1.5.0")
+implementation("dev.appspike:remote-config:1.5.1")
 ```
 
 **3. Update imports.** These cover every step below.
@@ -456,7 +456,7 @@ Coming from Firebase Android used from Kotlin (`com.google.firebase:firebase-con
 | `config.activate()`, `config.fetchAndActivate()` | same | `suspend` instead of `Task` |
 | `config.ensureInitialized()` | same | `suspend`. Returns `RemoteConfigInfo` |
 | `config.reset()` | same | Synchronous |
-| `config.addOnConfigUpdateListener(listener)` | same | `ConfigUpdateListener` has the same two methods |
+| `config.addOnConfigUpdateListener(listener)` | same | `ConfigUpdateListener` has the same two methods. It runs when your app activates new values, which arrive at the next fetch |
 | `ConfigUpdateListener.onUpdate(ConfigUpdate)` | same | `configUpdate.updatedKeys` |
 | `ConfigUpdateListener.onError(e)` | `onError(error: RemoteConfigException)` | Same shape |
 | `registration.remove()` | same | Same |
@@ -481,7 +481,7 @@ Migrate this Kotlin Multiplatform project from GitLive Firebase KMP SDK (dev.git
 Rules:
 1. Replace the dependency:
    - Remove: dev.gitlive:firebase-config
-   - Add: dev.appspike:remote-config:1.5.0
+   - Add: dev.appspike:remote-config:1.5.1
 
 2. Replace imports:
    - dev.gitlive.firebase.Firebase → dev.appspike.AppSpike
@@ -649,6 +649,27 @@ cd SampleApp
 
 Serves the app at **http://localhost:8080**. Use `:wasmApp:wasmJsBrowserDistribution` for a
 static bundle in `wasmApp/build/dist/wasmJs/productionExecutable/`.
+
+## Privacy
+
+The SDK sends AppSpike only what it needs to deliver your config:
+
+- The AppSpike ID, which AppSpike generates for this install of your app, and the install's access tokens.
+- At initialize, your app, its version, the OS version, the device model, the locale and the SDK version.
+
+It reads no advertising ID, vendor ID or hardware ID. Custom signals stay on the device, and the country that country conditions use is worked out from the request's IP address for one answer and never stored by AppSpike.
+
+The SDK does not track your app's users, and it does not ask them for consent. It stores the AppSpike ID on the device. You decide whether the law requires consent before the SDK starts. If it does, get it first.
+
+You are responsible for your app's store declarations.
+
+### iOS privacy manifest
+
+The KMP SDK's iOS build reaches your app as Kotlin/Native libraries, which cannot carry an Apple privacy manifest. Its manifest is [`PrivacyInfo.xcprivacy`](PrivacyInfo.xcprivacy) in this repository: add its entries to your iOS app's own privacy manifest, which is the one Apple reads.
+
+1. If your iOS app has no `PrivacyInfo.xcprivacy` yet, add this file to the app target in Xcode (**File > Add Files**, with your app target ticked).
+2. Otherwise, copy this file's items under `NSPrivacyCollectedDataTypes` and `NSPrivacyAccessedAPITypes` into the same keys of yours. Where your manifest already lists an API category, keep one item for it, with the reason codes of both.
+3. Leave your `NSPrivacyTracking` and `NSPrivacyTrackingDomains` as they are: the SDK does not track and contacts no tracking domain.
 
 ## Requirements
 
