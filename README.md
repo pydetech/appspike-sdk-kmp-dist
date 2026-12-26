@@ -178,6 +178,68 @@ import dev.appspike.remoteconfig.setDefaults
 AppSpikeRemoteConfig.setDefaults(context, R.xml.remote_config_defaults)
 ```
 
+## Real-time updates
+
+Published changes can reach your app within moments, through your own Firebase Cloud Messaging. Apps that do not set this up get them at their next fetch.
+
+Needs a version after 1.5.1. Subscribe to the topic only once your app calls `handleRealtimeMessage`.
+
+First connect your Firebase project on the dashboard, under **Remote Config**, then **Real-time updates**, and copy your project's topic there. The [setup guide](https://appspike.dev/docs/remote-config/real-time-updates) goes through it. Firebase's side of the app is in [Firebase Cloud Messaging setup for Android](https://firebase.google.com/docs/cloud-messaging/android/get-started).
+
+Real-time updates reach your Android app. The call is in the Android source set, and your iOS and wasmJs apps get changes at their next fetch.
+
+Then, in your app:
+
+1. Subscribe to the topic at every app start.
+2. Hand every data message to `handleRealtimeMessage` first, and stop when it returns `true`.
+3. Register an update listener and call `activate()` in it, or activate at a moment you choose.
+
+```kotlin
+// androidMain
+import android.app.Application
+import com.google.firebase.messaging.FirebaseMessaging
+import com.google.firebase.messaging.FirebaseMessagingService
+import com.google.firebase.messaging.RemoteMessage
+import dev.appspike.remoteconfig.AppSpikeRemoteConfig
+import dev.appspike.remoteconfig.handleRealtimeMessage
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
+
+class MyApplication : Application() {
+    private val scope = MainScope()
+
+    override fun onCreate() {
+        super.onCreate()
+        // 1. Your project's topic, at every app start
+        FirebaseMessaging.getInstance().subscribeToTopic("appspike-rc-pq7Kd2mN9xQa")
+
+        // 3. Use the new values, now or at a moment you choose
+        AppSpikeRemoteConfig.addOnConfigUpdateListener {
+            scope.launch { AppSpikeRemoteConfig.activate() }
+        }
+    }
+}
+
+class MyMessagingService : FirebaseMessagingService() {
+    override fun onMessageReceived(message: RemoteMessage) {
+        // 2. AppSpike first. True: the message was AppSpike's
+        if (AppSpikeRemoteConfig.handleRealtimeMessage(this, message.data)) return
+        // Your app's own messages
+    }
+}
+```
+
+In Java, the second step uses `RealtimeMessagesKt` from `dev.appspike.remoteconfig`:
+
+```java
+if (RealtimeMessagesKt.handleRealtimeMessage(
+        AppSpikeRemoteConfig.INSTANCE, this, message.getData())) {
+    return;
+}
+```
+
+A device that misses an update gets it at its next fetch, so keep fetching when your app starts.
+
 ## Why AppSpike Remote Config?
 
 **A free, direct replacement for Firebase Remote Config.** Same fetch/activate lifecycle, same typed accessors, and no fetch metering or usage fees. Firebase Remote Config is free up to 100K fetches per day, then bills $0.06 per 10K. AppSpike Remote Config stays free at any scale.
@@ -186,7 +248,7 @@ AppSpikeRemoteConfig.setDefaults(context, R.xml.remote_config_defaults)
 
 **Your targeting data stays on the device.** Firebase Remote Config sends custom signals to Google's servers with every fetch and evaluates conditions there. AppSpike Remote Config downloads the template once and evaluates locally. Signals never leave the device.
 
-**Full API from `commonMain`.** GitLive's wrapper covers ~20% of Firebase's Remote Config API and inherits every platform quirk underneath. AppSpike Remote Config's entire surface (typed accessors, custom signals, update listeners, `getKeysByPrefix`, `reset`) is common code. There is no platform it silently doesn't work on.
+**Full API from `commonMain`.** GitLive's wrapper covers ~20% of Firebase's Remote Config API and inherits every platform quirk underneath. AppSpike Remote Config's surface (typed accessors, custom signals, update listeners, `getKeysByPrefix`, `reset`) is common code. Only the call for [real-time updates](#real-time-updates) is Android's alone.
 
 **Battle tested.** It already serves millions of users in PokeRaid and PokeTrade.
 
@@ -456,7 +518,7 @@ Coming from Firebase Android used from Kotlin (`com.google.firebase:firebase-con
 | `config.activate()`, `config.fetchAndActivate()` | same | `suspend` instead of `Task` |
 | `config.ensureInitialized()` | same | `suspend`. Returns `RemoteConfigInfo` |
 | `config.reset()` | same | Synchronous |
-| `config.addOnConfigUpdateListener(listener)` | same | `ConfigUpdateListener` has the same two methods. It runs when your app activates new values, which arrive at the next fetch |
+| `config.addOnConfigUpdateListener(listener)` | same | `ConfigUpdateListener` has the same two methods. It runs when your app activates new values, and after a [real-time](#real-time-updates) fetch |
 | `ConfigUpdateListener.onUpdate(ConfigUpdate)` | same | `configUpdate.updatedKeys` |
 | `ConfigUpdateListener.onError(e)` | `onError(error: RemoteConfigException)` | Same shape |
 | `registration.remove()` | same | Same |
@@ -545,9 +607,8 @@ Apply these changes to every file in the project. After migrating, verify the pr
 
 - **No wrapper layer.** AppSpike Remote Config is one Kotlin implementation, not a KMP bridge over the native Remote Config SDKs.
 - **Custom signals.** Target users by app-defined attributes. Evaluation runs locally, so the signals never leave the device.
-- **Config update listeners.** You get notified when activated values change.
+- **Config update listeners.** You get notified when activated values change, and on Android after a [real-time](#real-time-updates) fetch.
 - **Local evaluation.** Conditions are evaluated on-device, not on the server.
-- **Time conditions hold.** Changing the device clock will not unlock a time-gated config.
 
 ## Architecture
 
@@ -593,6 +654,7 @@ The SDK fetches a template from the CDN, evaluates it locally against the device
 | `fetchAndActivate()` | Fetch and activate in one call (suspend) |
 | `addOnConfigUpdateListener(listener)` | Listen for config changes. `ConfigUpdateListener` has `onUpdate(ConfigUpdate)` and `onError(RemoteConfigException)`. A lambda overload takes the update alone |
 | `configUpdates` | The same stream as a `Flow<ConfigUpdate>` |
+| `handleRealtimeMessage(context, data)` | Android only. Hands a Firebase message to the SDK, for [real-time updates](#real-time-updates). `true` when it was AppSpike's |
 | `ensureInitialized()` | Wait for SDK readiness (suspend) |
 | `reset()` | Clear all state |
 
