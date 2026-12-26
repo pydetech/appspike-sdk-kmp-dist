@@ -661,7 +661,7 @@ It reads no advertising ID, vendor ID or hardware ID. Custom signals stay on the
 
 The SDK does not track your app's users, and it does not ask them for consent. It stores the AppSpike ID on the device. You decide whether the law requires consent before the SDK starts. If it does, get it first.
 
-You are responsible for your app's store declarations.
+For the data the AppSpike SDKs process, see [Privacy: what the SDKs process](https://appspike.dev/docs/privacy). You are responsible for your app's store declarations.
 
 ### iOS privacy manifest
 
