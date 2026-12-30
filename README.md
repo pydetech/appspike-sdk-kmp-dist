@@ -313,6 +313,8 @@ class AppDelegate: NSObject, UIApplicationDelegate {
 }
 ```
 
+Call the completion handler as soon as `handleRealtimeMessage` returns, as above. If iOS suspends your app before the new values are fetched, the SDK fetches them when your app next runs.
+
 To hand the message over in Kotlin instead, call `AppSpikeRemoteConfig.handleRealtimeMessage(userInfo)` in `iosMain`, with `import dev.appspike.remoteconfig.handleRealtimeMessage`. That needs no export.
 
 ## Why AppSpike Remote Config?
