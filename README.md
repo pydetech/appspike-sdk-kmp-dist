@@ -784,7 +784,7 @@ AppSpike.initialize(
 ) { result -> }
 ```
 
-Add it from your app's first launch: an install that gets the module at a later launch is not counted as new. If your app also uses AppSpike Dynamic Links, add both modules in the same call.
+Add it from your app's first launch: an install that gets the module at a later launch is not counted as new.
 
 **3. Wait for consent, if your app asks for it.** Tell the module to wait where you add it at initialize, then pass on each user's answer. Until a yes, it reads and sends nothing, and the install is not counted.
 
