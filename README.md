@@ -786,7 +786,7 @@ AppSpike.initialize(
 
 Add it from your app's first launch: an install that gets the module at a later launch is not counted as new.
 
-**3. Wait for consent, if your app asks for it.** Tell the module to wait where you add it at initialize, then pass on each user's answer. Until a yes, it reads and sends nothing, and the install is not counted.
+**3. Wait for consent, if your app asks for it.** Tell the module to wait where you add it at initialize, then pass on each user's answer. Until a yes, it reads no install source and sends nothing, and the install is not counted. It stores on the device only the user's answer, whether the install is new, and which sources AppSpike already has an answer from.
 
 ```kotlin
 // In place of the call in step 2.
@@ -868,7 +868,7 @@ An app that adds the [install attribution](#install-attribution) module also sen
 - For each new install, that it is new and where it came from: the ad network, the campaign and other attribution details.
 - Your attribution provider's answer, when your app passes it on. Only the attribution details AppSpike knows leave the device.
 
-The module can wait for consent: with `waitForConsent` on, it reads and sends nothing until your app passes a yes to `setConsent`.
+The module can wait for consent: with `waitForConsent` on, it reads no install source and sends nothing until your app passes a yes to `setConsent`. Until then it stores on the device only the user's answer, whether the install is new, and which sources AppSpike already has an answer from.
 
 For the data the AppSpike SDKs process, see [Privacy: what the SDKs process](https://appspike.dev/docs/privacy). You are responsible for your app's store declarations.
 
